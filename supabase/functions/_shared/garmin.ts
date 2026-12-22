@@ -8,12 +8,23 @@ export * from "./garmin-map.ts";
 export const GARMIN_BASE = Deno.env.get("GARMIN_BASE_URL") ?? "https://personal.connectapi.garmin.com";
 export const TOKEN_URL = `${GARMIN_BASE}/personalapitoken-service/personal-api/personal-api-key/token`;
 
+/** Falha passageira do lado da Garmin (5xx, 429, rede): não invalida a ligação, tenta-se de novo mais tarde. */
+export class GarminTransientError extends Error {}
+
 export async function getAccessToken(apiKey: string): Promise<{ token: string; expiresAt: string }> {
   // Igual ao exemplo oficial: só o cabeçalho Authorization. Um "Accept: application/json" dá 406 Not Acceptable.
-  const r = await fetch(TOKEN_URL, { method: "POST", headers: { Authorization: `ApiKey ${apiKey}`, Accept: "*/*" } });
-  const body = await r.text();
-  if (!r.ok) throw new Error(`Token Garmin recusado (${r.status}): ${body.slice(0, 200)}`);
-  return parseTokenResponse(body);
+  let last = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((res) => setTimeout(res, 2000 * 2 ** attempt));
+    let r: Response;
+    try { r = await fetch(TOKEN_URL, { method: "POST", headers: { Authorization: `ApiKey ${apiKey}`, Accept: "*/*" } }); }
+    catch (e) { last = `rede: ${e instanceof Error ? e.message : e}`; continue; }
+    const body = await r.text();
+    if (r.ok) return parseTokenResponse(body);
+    if (r.status === 429 || r.status >= 500) { last = `HTTP ${r.status}`; continue; }
+    throw new Error(`A Garmin recusou a chave (${r.status}). Confirme se a chave Personal API ainda é válida ou crie uma nova. ${body.slice(0, 150)}`.trim());
+  }
+  throw new GarminTransientError(`A Garmin está temporariamente indisponível (${last}). A app volta a tentar na próxima sincronização.`);
 }
 
 async function getJson(url: string, token: string, label: string): Promise<any> {

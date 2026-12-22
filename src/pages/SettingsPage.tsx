@@ -159,10 +159,10 @@ function GarminCard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={c?.status !== "connected" || !!busy} onClick={() => run("sync", async () => { const r = await store.garminSync(); reload(); toast.success(`Sincronizado: ${r.total} registos`); })}>
+          <Button variant="outline" disabled={!(c?.status === "connected" || c?.status === "error") || !!busy} onClick={() => run("sync", async () => { const r = await store.garminSync(); reload(); toast.success(`Sincronizado: ${r.total} registos`); })}>
             {busy === "sync" ? <Loader2 className="animate-spin" /> : <RefreshCw />}Sincronizar agora
           </Button>
-          <Button variant="outline" disabled={c?.status !== "connected" || !!busy || c?.backfillDone} onClick={backfill}>
+          <Button variant="outline" disabled={!(c?.status === "connected" || c?.status === "error") || !!busy || c?.backfillDone} onClick={backfill}>
             {busy === "backfill" ? <Loader2 className="animate-spin" /> : <CloudDownload />}Importar histórico (4 anos)
           </Button>
         </div>

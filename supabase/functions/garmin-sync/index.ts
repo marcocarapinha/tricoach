@@ -13,7 +13,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { authenticate, isCronCall } from "../_shared/auth.ts";
 import { SECRET_KEY, SUPABASE_URL } from "../_shared/env.ts";
-import { type DataType, ENDPOINTS, fetchRange, getAccessToken, mapWellness, prepareActivities, windows } from "../_shared/garmin.ts";
+import { type DataType, ENDPOINTS, fetchRange, GarminTransientError, getAccessToken, mapWellness, prepareActivities, windows } from "../_shared/garmin.ts";
 import { McpAuthError, McpClient } from "../_shared/mcp-client.ts";
 import {
   type DayPatch, mapMcpActivity, mapMcpHrv, mapMcpSleep, mapMcpSteps, mergePatches, MISSINGMCP_AUTHORIZE, MISSINGMCP_REGISTER,
@@ -181,7 +181,9 @@ async function sourceFor(db: SupabaseClient, userId: string): Promise<Source> {
     if (mcpSecret) return { kind: "missingmcp", mcp: await new McpClient(mcpSecret.token).init() };
     return { kind: "personal_api", token: (await getAccessToken(s)).token };
   } catch (e) {
-    await db.from("garmin_connection").update({ status: e instanceof McpAuthError ? "expired" : "error", last_error: e instanceof Error ? e.message : String(e), updated_at: now() }).eq("user_id", userId);
+    // falhas passageiras (Garmin em baixo) ficam registadas mas não desligam a ligação
+    const status = e instanceof McpAuthError ? "expired" : e instanceof GarminTransientError ? undefined : "error";
+    await db.from("garmin_connection").update({ ...(status ? { status } : {}), last_error: e instanceof Error ? e.message : String(e), updated_at: now() }).eq("user_id", userId);
     throw e;
   }
 }
@@ -312,7 +314,7 @@ Deno.serve(async (req) => {
 
     if (body.action === "cron") {
       if (!(await isCronCall(req, db))) return json({ error: "forbidden" }, 403);
-      const { data: users } = await db.from("garmin_connection").select("user_id, provider").eq("status", "connected");
+      const { data: users } = await db.from("garmin_connection").select("user_id, provider").in("status", ["connected", "error"]);
       const out: Record<string, unknown> = {};
       for (const u of users ?? []) {
         let src: Source | undefined;
