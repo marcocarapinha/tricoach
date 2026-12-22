@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { MissingMcpConnect, useGarminReturn } from "@/components/GarminConnect";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Bell, Bike, CalendarRange, Check, CheckCircle2, Download, Dumbbell, HeartPulse, HelpCircle,
@@ -98,6 +99,13 @@ export default function OnboardingPage({ onLater }: { onLater?: () => void }) {
   const [gKey, setGKey] = useState("");
   const [gExp, setGExp] = useState("");
   const [gState, setGState] = useState<"idle" | "busy" | "ok">("idle");
+  const [gKeyOpen, setGKeyOpen] = useState(false);
+  // regresso do login Garmin (MissingMCP): volta ao passo do Garmin, já ligado
+  const gReturn = useGarminReturn(() => {
+    setGState("ok");
+    store.garminSync().catch(() => { /* a primeira sincronização corre de novo no agendamento */ });
+  });
+  useEffect(() => { if (gReturn) { const k = steps.indexOf("garmin"); if (k >= 0) setI(k); } }, [gReturn, steps]);
   const [pushBusy, setPushBusy] = useState(false);
   const [ack, setAck] = useState(!!core.profile.onboardedAt);
 
@@ -411,15 +419,19 @@ export default function OnboardingPage({ onLater }: { onLater?: () => void }) {
                 {step === "garmin" && (
                   <>
                     <Why>Com a ligação ao Garmin, a app importa as suas atividades, o sono, a HRV, a FC de repouso e o Body Battery. Sem ela, a app funciona mas fica sem dados.</Why>
-                    <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+                    {gState !== "ok" && <MissingMcpConnect returnPath="/boas-vindas" />}
+                    {gState !== "ok" && !gKeyOpen && (
+                      <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setGKeyOpen(true)}>Prefiro usar uma chave Personal API da Garmin</button>
+                    )}
+                    {gKeyOpen && gState !== "ok" && <ol className="list-decimal space-y-1.5 pl-5 text-sm">
                       <li>No computador, abra o <b>Garmin Connect</b> (connect.garmin.com) e entre na sua conta.</li>
                       <li>Abra a área <b>Personal API Key</b> e carregue em <b>Create Key</b>.</li>
                       <li>Escolha a validade (de 30 dias a 1 ano) e copie a chave: <b>só é mostrada uma vez</b>.</li>
                       <li>Cole-a aqui em baixo e indique a data de expiração, para a app o avisar antes de expirar.</li>
-                    </ol>
+                    </ol>}
                     {gState === "ok" ? (
                       <p className="flex items-center gap-2 rounded-lg border border-good/40 bg-good/10 p-3 text-sm text-good"><CheckCircle2 className="h-4 w-4" />Garmin ligado. Os últimos dias já foram importados; o histórico de 4 anos é importado em segundo plano nas próximas horas (ou já, em Definições → Importar histórico).</p>
-                    ) : (
+                    ) : gKeyOpen && (
                       <div className="space-y-3 rounded-lg border p-4">
                         <Field label="Chave Personal API"><Input type="password" autoComplete="off" placeholder="Cole aqui a chave" value={gKey} onChange={(e) => setGKey(e.target.value)} /></Field>
                         <div className="flex flex-wrap items-end gap-2">
@@ -429,7 +441,7 @@ export default function OnboardingPage({ onLater }: { onLater?: () => void }) {
                         <p className="text-[11px] text-muted-foreground">A chave é validada junto da Garmin e guardada encriptada no servidor; nunca mais volta ao browser.</p>
                       </div>
                     )}
-                    {gState !== "ok" && <p className="text-xs text-muted-foreground">Não tem a chave à mão? Avance e ligue mais tarde em Definições → Ligação Garmin.</p>}
+                    {gState !== "ok" && <p className="text-xs text-muted-foreground">Prefere ligar depois? Avance e ligue mais tarde em Definições → Ligação Garmin.</p>}
                   </>
                 )}
 

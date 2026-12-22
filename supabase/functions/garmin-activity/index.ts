@@ -8,6 +8,7 @@ import FitParser from "npm:fit-file-parser@6.2.9";
 import { authenticate } from "../_shared/auth.ts";
 import { SECRET_KEY, SUPABASE_URL } from "../_shared/env.ts";
 import { GARMIN_BASE, fitToStreams, getAccessToken } from "../_shared/garmin.ts";
+import { parseSecret } from "../_shared/missingmcp-map.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +42,8 @@ Deno.serve(async (req) => {
 
     const { data: key } = await db.rpc("garmin_get_key", { p_user: user.id });
     if (!key) return json({ error: "Chave Garmin não configurada" }, 400);
+    // a ligação pelo MissingMCP não dá acesso ao ficheiro FIT das atividades
+    if (parseSecret(String(key))) return json({ error: "As séries detalhadas (ficheiro FIT) só estão disponíveis com a ligação por chave Personal API. Com o MissingMCP a app mostra os totais, a potência e as zonas de FC." }, 409);
     const { token } = await getAccessToken(key as string);
 
     const r = await fetch(`${GARMIN_BASE}/download-service/files/activity/${act.garmin_id}`, { headers: { Authorization: `Bearer ${token}`, Accept: "*/*" } });

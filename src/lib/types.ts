@@ -166,6 +166,8 @@ export interface Dashboard {
 
 export interface GarminConnection {
   status: "not_connected" | "connected" | "error" | "expired";
+  /** personal_api = chave Personal API; missingmcp = login Garmin pelo MissingMCP */
+  provider?: "personal_api" | "missingmcp";
   keyExpiresAt?: string | null;
   lastSyncAt?: string | null;
   backfillFrom?: string | null;

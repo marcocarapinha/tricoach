@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { MissingMcpConnect, useGarminReturn } from "@/components/GarminConnect";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +59,16 @@ function GarminCard() {
   const [exp, setExp] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [chunk, setChunk] = useState(90);
   const c = st.data;
+  const [method, setMethod] = useState<"missingmcp" | "personal_api" | null>(null);
+  const shown = method ?? (c?.status && c.status !== "not_connected" ? c.provider ?? "personal_api" : "missingmcp");
+  const isMcp = c?.provider === "missingmcp";
+  useGarminReturn(() => {
+    qc.invalidateQueries({ queryKey: ["garmin"] });
+    // primeiros dias logo a seguir à ligação (o histórico continua em segundo plano)
+    store.garminSync().then(() => { reload(); qc.invalidateQueries({ queryKey: ["garmin"] }); }).catch(() => {});
+  });
   const daysLeft = c?.keyExpiresAt ? diffDays(todayISO(), c.keyExpiresAt) : null;
 
   const run = async (label: string, fn: () => Promise<void>) => {
@@ -70,6 +81,7 @@ function GarminCard() {
     for (let i = 0; i < 80; i++) {
       const r = await store.garminBackfillStep();
       setProgress(r.progress);
+      if (r.chunkDays) setChunk(r.chunkDays);
       if (r.errors?.length) toast.warning(r.errors[0]);
       if (r.done) break;
     }
@@ -102,20 +114,37 @@ function GarminCard() {
         <CardTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4" />Ligação Garmin
           {st.isLoading ? <Skeleton className="h-5 w-16 rounded-full" /> : c?.status === "connected" ? <Badge variant="good"><CheckCircle2 className="h-3 w-3" />Ligado</Badge> : c?.status === "error" ? <Badge variant="bad">Erro</Badge> : <Badge variant="outline">Não ligado</Badge>}
         </CardTitle>
-        <CardDescription>A chave fica encriptada no servidor (Supabase Vault) e nunca é enviada para o browser depois de guardada.</CardDescription>
+        <CardDescription>
+          {c?.status && c.status !== "not_connected" ? <>Ligado por <b>{isMcp ? "conta Garmin (MissingMCP)" : "chave Personal API"}</b>. </> : null}
+          As credenciais ficam encriptadas no servidor (Supabase Vault) e nunca voltam ao browser.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {daysLeft != null && daysLeft <= 14 && (
-          <div className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn/10 p-2 text-sm text-warn"><AlertTriangle className="h-4 w-4" />A chave expira {daysLeft <= 0 ? "hoje ou já expirou" : `daqui a ${daysLeft} dias`}. Crie uma nova no Garmin Connect.</div>
+          <div className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn/10 p-2 text-sm text-warn"><AlertTriangle className="h-4 w-4" />{isMcp ? "A ligação" : "A chave"} expira {daysLeft <= 0 ? "hoje ou já expirou" : `daqui a ${daysLeft} dias`}. {isMcp ? "Volte a entrar com a conta Garmin." : "Crie uma nova no Garmin Connect."}</div>
         )}
         {c?.lastError && <div className="rounded-md border border-bad/40 bg-bad/10 p-2 text-xs text-bad">Último erro: {c.lastError}</div>}
         {st.isLoading ? <div className="grid grid-cols-2 gap-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className={i % 2 ? "h-4 w-28" : "h-4 w-32"} />)}</div> : <dl className="grid grid-cols-2 gap-2 text-sm">
-          <dt className="text-muted-foreground">Expiração da chave</dt><dd>{c?.keyExpiresAt ? fmtDatePt(c.keyExpiresAt) : "–"}</dd>
+          <dt className="text-muted-foreground">{isMcp ? "Expiração da ligação" : "Expiração da chave"}</dt><dd>{c?.keyExpiresAt ? fmtDatePt(c.keyExpiresAt) : "–"}</dd>
           <dt className="text-muted-foreground">Última sincronização</dt><dd>{c?.lastSyncAt ? new Date(c.lastSyncAt).toLocaleString("pt-PT") : "–"}</dd>
           <dt className="text-muted-foreground">Histórico</dt><dd>{c?.backfillDone ? "completo (4 anos)" : c?.backfillCursor ? `importado até ${fmtDatePt(c.backfillCursor)}` : "por importar"}</dd>
         </dl>}
 
-        <div className="space-y-2 rounded-lg border p-3">
+        {c?.status === "expired" && <div className="rounded-md border border-warn/40 bg-warn/10 p-2 text-sm text-warn">A ligação expirou ou foi revogada. Volte a ligar.</div>}
+        <div className="space-y-3 rounded-lg border p-3">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 text-sm" role="tablist">
+            {([["missingmcp", "Conta Garmin"], ["personal_api", "Chave Personal API"]] as const).map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={shown === k} onClick={() => setMethod(k)}
+                className={cn("rounded-md px-2 py-1.5 transition-colors", shown === k ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")}>{l}</button>
+            ))}
+          </div>
+          {shown === "missingmcp" ? (
+            <>
+              <MissingMcpConnect returnPath="/definicoes" />
+              <p className="text-[11px] text-muted-foreground">Com esta ligação: atividades (4 anos, com potência e zonas de FC), sono, HRV, FC de repouso e passos (1 ano). Não inclui o Body Battery, o stress nem as séries detalhadas do ficheiro FIT.</p>
+            </>
+          ) : (
+        <div className="space-y-2">
           <Label>Chave Personal API</Label>
           <Input type="password" autoComplete="off" placeholder="Cole a chave criada no Garmin Connect Web" value={key} onChange={(e) => setKey(e.target.value)} />
           <div className="flex items-end gap-2">
@@ -125,6 +154,8 @@ function GarminCard() {
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">Garmin Connect Web → Personal API Key → Create Key. A chave só é mostrada uma vez; validade de 30 dias a 1 ano.</p>
+        </div>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -138,7 +169,7 @@ function GarminCard() {
         {progress != null && (
           <div className="space-y-1">
             <div className="h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress * 100}%` }} /></div>
-            <div className="text-[11px] text-muted-foreground">{Math.round(progress * 100)}% · blocos de 90 dias</div>
+            <div className="text-[11px] text-muted-foreground">{Math.round(progress * 100)}% · blocos de {chunk} dias</div>
           </div>
         )}
         {session && <Button variant="ghost" size="sm" onClick={() => supabase!.auth.signOut()}><LogOut />Terminar sessão ({session.user.email})</Button>}

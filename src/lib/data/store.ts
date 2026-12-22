@@ -31,7 +31,7 @@ export interface PushSubscriptionInput { endpoint: string; keys: { p256dh: strin
 
 export interface CalendarFeed { provider: string; status: "connected" | "error"; lastSyncAt: string | null; lastError: string | null; events: number }
 
-export interface BackfillStep { done: boolean; progress: number; from?: string; to?: string; records?: number; errors?: string[] }
+export interface BackfillStep { done: boolean; progress: number; from?: string; to?: string; records?: number; errors?: string[]; chunkDays?: number }
 
 export interface Store {
   mode: "demo" | "supabase";
@@ -61,6 +61,8 @@ export interface Store {
   setSuggestionStatus(s: Suggestion, status: SuggestionStatus): Promise<void>;
   garminStatus(): Promise<GarminConnection>;
   garminSaveKey(apiKey: string, expiresAt: string | null): Promise<void>;
+  /** endereço da página de login do MissingMCP (OAuth); no regresso a app recebe ?garmin=ligado|erro */
+  garminStartMissingMcp(returnPath: string): Promise<string>;
   garminSync(): Promise<{ total: number; errors: string[] }>;
   garminBackfillStep(): Promise<BackfillStep>;
   /** dias de descanso de uma semana (null = voltar aos habituais) */
@@ -196,6 +198,7 @@ export function demoStore(): Store {
     async setSuggestionStatus(s, status) { const m = lsGet<Record<string, SuggestionStatus>>("suggestions", {}); m[s.id] = status; lsSet("suggestions", m); },
     async garminStatus() { return { status: "not_connected" }; },
     async garminSaveKey() { throw new Error("No modo demo não há ligação à Garmin. Configure o Supabase (ver README)."); },
+    async garminStartMissingMcp() { throw new Error("No modo demo não há ligação à Garmin. Entre com a sua conta."); },
     async garminSync() { return { total: 0, errors: [] }; },
     async garminBackfillStep() { return { done: true, progress: 1 }; },
   };
@@ -454,11 +457,12 @@ export function supabaseStore(): Store {
       const { data } = await sb.from("garmin_connection").select("*").maybeSingle();
       if (!data) return { status: "not_connected" };
       return {
-        status: data.status, keyExpiresAt: data.key_expires_at, lastSyncAt: data.last_sync_at, backfillFrom: data.backfill_from,
+        status: data.status, provider: data.provider ?? "personal_api", keyExpiresAt: data.key_expires_at, lastSyncAt: data.last_sync_at, backfillFrom: data.backfill_from,
         backfillCursor: data.backfill_cursor, backfillDone: data.backfill_done, lastError: data.last_error,
       };
     },
     async garminSaveKey(apiKey, expiresAt) { await invoke("save-key", { apiKey, expiresAt }); },
+    async garminStartMissingMcp(returnPath) { return ((await invoke("mcp-start", { returnPath })) as { url: string }).url; },
     async garminSync() { return invoke("sync"); },
     async garminBackfillStep() { return invoke("backfill-step"); },
   };
