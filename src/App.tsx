@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { MotionConfig } from "framer-motion";
 import { ThemeProvider, useTheme } from "@/components/theme/ThemeProvider";
-import { Loader2 } from "lucide-react";
+import { AppSkeleton } from "@/components/Skeletons";
 import { DataProvider, useData } from "@/lib/data/DataProvider";
 import Layout from "@/components/Layout";
 import TodayPage from "@/pages/TodayPage";
@@ -31,7 +31,7 @@ function Gate() {
   if (needsLogin) return <LoginPage />;
   if (needsMfa) return <MfaChallenge />;
   if (error) return <div className="p-8 text-sm text-bad">Erro a carregar dados: {String((error as Error).message ?? error)}</div>;
-  if (loading || !core) return <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />A carregar…</div>;
+  if (loading || !core) return <AppSkeleton />;
   // conta nova: assistente de configuração antes de entrar na app (pode adiar para mais tarde)
   if (store.mode === "supabase" && !core.profile.onboardedAt && !later && location.pathname !== "/boas-vindas") return <OnboardingPage onLater={() => setLater(true)} />;
   return (

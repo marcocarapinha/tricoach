@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TextSkeleton } from "@/components/Skeletons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarSync, CheckCircle2, Cloud, Info, Link2, Loader2, RefreshCw, ShieldAlert, Unlink } from "lucide-react";
 import { toast } from "sonner";
@@ -43,7 +45,7 @@ export function CalendarConnectDialog({ open, onClose }: { open: boolean; onClos
         {store.mode === "demo" ? (
           <p className="text-sm text-muted-foreground">Disponível quando entra com a sua conta (não funciona no modo demo).</p>
         ) : st.isLoading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+          <div className="space-y-3 rounded-lg border p-4"><Skeleton className="h-5 w-32" /><TextSkeleton lines={2} /><div className="flex gap-2"><Skeleton className="h-8 w-24" /><Skeleton className="h-8 w-24" /></div></div>
         ) : feed ? (
           <div className="space-y-3 rounded-lg border p-4 text-sm">
             <div className="flex items-center gap-2 font-medium">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Bell, CheckCircle2, Sparkles, CloudDownload, KeyRound, Loader2, LogOut, RefreshCw, Send } from "lucide-react";
@@ -99,7 +100,7 @@ function GarminCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4" />Ligação Garmin
-          {c?.status === "connected" ? <Badge variant="good"><CheckCircle2 className="h-3 w-3" />Ligado</Badge> : c?.status === "error" ? <Badge variant="bad">Erro</Badge> : <Badge variant="outline">Não ligado</Badge>}
+          {st.isLoading ? <Skeleton className="h-5 w-16 rounded-full" /> : c?.status === "connected" ? <Badge variant="good"><CheckCircle2 className="h-3 w-3" />Ligado</Badge> : c?.status === "error" ? <Badge variant="bad">Erro</Badge> : <Badge variant="outline">Não ligado</Badge>}
         </CardTitle>
         <CardDescription>A chave fica encriptada no servidor (Supabase Vault) e nunca é enviada para o browser depois de guardada.</CardDescription>
       </CardHeader>
@@ -108,11 +109,11 @@ function GarminCard() {
           <div className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn/10 p-2 text-sm text-warn"><AlertTriangle className="h-4 w-4" />A chave expira {daysLeft <= 0 ? "hoje ou já expirou" : `daqui a ${daysLeft} dias`}. Crie uma nova no Garmin Connect.</div>
         )}
         {c?.lastError && <div className="rounded-md border border-bad/40 bg-bad/10 p-2 text-xs text-bad">Último erro: {c.lastError}</div>}
-        <dl className="grid grid-cols-2 gap-2 text-sm">
+        {st.isLoading ? <div className="grid grid-cols-2 gap-2">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className={i % 2 ? "h-4 w-28" : "h-4 w-32"} />)}</div> : <dl className="grid grid-cols-2 gap-2 text-sm">
           <dt className="text-muted-foreground">Expiração da chave</dt><dd>{c?.keyExpiresAt ? fmtDatePt(c.keyExpiresAt) : "–"}</dd>
           <dt className="text-muted-foreground">Última sincronização</dt><dd>{c?.lastSyncAt ? new Date(c.lastSyncAt).toLocaleString("pt-PT") : "–"}</dd>
           <dt className="text-muted-foreground">Histórico</dt><dd>{c?.backfillDone ? "completo (4 anos)" : c?.backfillCursor ? `importado até ${fmtDatePt(c.backfillCursor)}` : "por importar"}</dd>
-        </dl>
+        </dl>}
 
         <div className="space-y-2 rounded-lg border p-3">
           <Label>Chave Personal API</Label>

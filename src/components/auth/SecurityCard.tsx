@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Loader2, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
@@ -77,7 +78,7 @@ export function SecurityCard() {
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-medium">Autenticação de dois fatores</div>
-            {factors.isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> :
+            {factors.isLoading ? <Skeleton className="h-5 w-16 rounded-full" /> :
               verified ? <Badge className="bg-good/15 text-good hover:bg-good/15">Ativa</Badge> : <Badge variant="outline">Desativada</Badge>}
           </div>
           {!enroll && (

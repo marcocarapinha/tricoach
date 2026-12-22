@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChartSkeleton } from "@/components/Skeletons";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, RefreshCw, Trophy } from "lucide-react";
@@ -68,7 +69,7 @@ export default function ActivityDetailPage() {
       <Card>
         <CardHeader><CardTitle>Evolução no treino</CardTitle><CardDescription>{store.mode === "supabase" ? "Do ficheiro FIT da Garmin, uma amostra a cada 5 s." : "Modo demo: séries simuladas."}</CardDescription></CardHeader>
         <CardContent>
-          {q.isLoading ? <div className="flex h-72 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />A descarregar e ler o ficheiro FIT…</div>
+          {q.isLoading ? <div className="space-y-2"><ChartSkeleton /><p className="text-xs text-muted-foreground">A descarregar e ler o ficheiro FIT…</p></div>
             : q.error ? <Empty>Não foi possível ler o ficheiro: {(q.error as Error).message}</Empty>
             : s ? <StreamsChart a={a} s={s} /> : <Empty>Sem séries temporais.</Empty>}
         </CardContent>

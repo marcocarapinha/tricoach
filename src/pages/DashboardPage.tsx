@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DashboardSkeleton } from "@/components/Skeletons";
 import { Responsive, WidthProvider, type Layout, type Layouts } from "react-grid-layout";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, GripVertical, LayoutGrid, Pencil, Plus, RotateCcw, Search, Settings2, Star, Trash2, X } from "lucide-react";
@@ -74,7 +75,7 @@ export default function DashboardPage() {
     };
   }, [current]);
 
-  if (!current) return <div className="text-sm text-muted-foreground">A carregar dashboards…</div>;
+  if (!current) return <DashboardSkeleton />;
 
   const withMinSizes = (items: Layout[]) => items.map((it) => {
     const w = current.widgets.find((x) => x.i === it.i);
